@@ -1,0 +1,13 @@
+[lab01_part2_97103]
+name = "lab01_part2_97103"
+version = "0.1.0"
+description = "Data Engineering Lab 01 - Part 2"
+authors = [{ name = "Diane de Paula Santos" }]
+requires-python = ">=3.10"
+
+dependencies = [
+    "pandas",
+    "pyarrow",
+    "sqlalchemy",
+    "psycopg2-binary"
+]
