@@ -4,3 +4,4 @@ sqlalchemy
 psycopg[binary]
 kagglehub
 python-dotenv
+matplotlib

@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from src.ingestion.download_kaggle_dataset import KaggleDatasetDownloader
-from src.profiling.raw_data_profiler import RawDataProfiler
-from src.ingestion.raw_to_silver_ingestion import RawToSilverIngestion
-from src.ingestion.silver_to_gold_loader import SilverToGoldIngestion
+from ingestion.download_kaggle_dataset import KaggleDatasetDownloader
+from profiling.raw_data_profiler import RawDataProfiler
+from ingestion.raw_to_silver_ingestion import RawToSilverIngestion
+from ingestion.silver_to_gold_loader import SilverToGoldIngestion
 
 
 def main() -> None:

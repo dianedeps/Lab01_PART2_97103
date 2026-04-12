@@ -9,7 +9,7 @@ import pandas as pd
 from dotenv import load_dotenv
 from sqlalchemy import text
 
-from src.db.postgres_client import PostgresClient
+from db.postgres_client import PostgresClient
 
 
 class SilverToGoldIngestion:
