@@ -9,7 +9,7 @@ import pandas as pd
 from dotenv import load_dotenv
 from sqlalchemy import text
 
-from src.db.postgres_client import PostgresClient
+from db.postgres_client import PostgresClient
 
 
 class SilverToGoldIngestion:
@@ -155,37 +155,33 @@ class SilverToGoldIngestion:
 
     def build_dim_tempo(self) -> pd.DataFrame:
         parquet_parts = self._list_domain_parts(self.domain_folder_map["acidentes"])
-        frames: list[pd.DataFrame] = []
+        result = pd.DataFrame(
+            columns=["data", "ano", "mes", "mes_ano", "dia_semana"]
+        )
 
         for parquet_file in parquet_parts:
             df = self._read_parquet_part(parquet_file, columns=["data_acidente"])
             df["data_acidente"] = pd.to_datetime(df["data_acidente"], errors="coerce")
+            df = df.dropna(subset=["data_acidente"])
+
             df["ano"] = df["data_acidente"].dt.year
             df["mes"] = df["data_acidente"].dt.month
             df["mes_ano"] = df["ano"] * 100 + df["mes"]
             df["dia_semana"] = df["data_acidente"].dt.day_name()
 
-            frames.append(
-                df[["data_acidente", "ano", "mes", "mes_ano", "dia_semana"]]
-            )
+            df = df.rename(columns={"data_acidente": "data"})
+            df = df[["data", "ano", "mes", "mes_ano", "dia_semana"]].drop_duplicates()
 
-        dim_tempo = (
-            pd.concat(frames, ignore_index=True)
-            .drop_duplicates()
-            .sort_values("data_acidente")
-            .reset_index(drop=True)
-        )
+            result = pd.concat([result, df], ignore_index=True)
+            result = result.drop_duplicates()
 
-        dim_tempo["pk_tempo"] = dim_tempo.index + 1
-        dim_tempo = dim_tempo.rename(columns={"data_acidente": "data"})
+        result = result.sort_values("data").reset_index(drop=True)
+        result["pk_tempo"] = result.index + 1
 
-        return dim_tempo[
-            ["pk_tempo", "data", "ano", "mes", "mes_ano", "dia_semana"]
-        ]
+        return result[["pk_tempo", "data", "ano", "mes", "mes_ano", "dia_semana"]]
 
     def build_dim_localidade(self) -> pd.DataFrame:
         parquet_parts = self._list_domain_parts(self.domain_folder_map["localidade"])
-        frames: list[pd.DataFrame] = []
 
         columns = [
             "chv_localidade",
@@ -201,6 +197,22 @@ class SilverToGoldIngestion:
             "frota_circulante",
         ]
 
+        result = pd.DataFrame(
+            columns=[
+                "localidade",
+                "ano_ref",
+                "mes_ref",
+                "regiao",
+                "uf",
+                "cod_ibge",
+                "municipio",
+                "regiao_metropolitana",
+                "qtde_habitantes",
+                "frota_total",
+                "frota_circulante",
+            ]
+        )
+
         for parquet_file in parquet_parts:
             df = self._read_parquet_part(parquet_file, columns=columns)
 
@@ -214,12 +226,7 @@ class SilverToGoldIngestion:
             ]:
                 df[col] = pd.to_numeric(df[col], errors="coerce")
 
-            frames.append(df)
-
-        dim_localidade = (
-            pd.concat(frames, ignore_index=True)
-            .drop_duplicates()
-            .rename(
+            df = df.rename(
                 columns={
                     "chv_localidade": "localidade",
                     "ano_referencia": "ano_ref",
@@ -227,13 +234,30 @@ class SilverToGoldIngestion:
                     "codigo_ibge": "cod_ibge",
                 }
             )
-            .sort_values(["localidade", "ano_ref", "mes_ref"])
-            .reset_index(drop=True)
-        )
 
-        dim_localidade["pk_localidade"] = dim_localidade.index + 1
+            df = df[
+                [
+                    "localidade",
+                    "ano_ref",
+                    "mes_ref",
+                    "regiao",
+                    "uf",
+                    "cod_ibge",
+                    "municipio",
+                    "regiao_metropolitana",
+                    "qtde_habitantes",
+                    "frota_total",
+                    "frota_circulante",
+                ]
+            ].drop_duplicates()
 
-        return dim_localidade[
+            result = pd.concat([result, df], ignore_index=True)
+            result = result.drop_duplicates()
+
+        result = result.sort_values(["localidade", "ano_ref", "mes_ref"]).reset_index(drop=True)
+        result["pk_localidade"] = result.index + 1
+
+        return result[
             [
                 "pk_localidade",
                 "localidade",
@@ -252,8 +276,6 @@ class SilverToGoldIngestion:
 
     def build_dim_condicao_via(self) -> pd.DataFrame:
         parquet_parts = self._list_domain_parts(self.domain_folder_map["acidentes"])
-        frames: list[pd.DataFrame] = []
-
         columns = [
             "fase_dia",
             "lim_velocidade",
@@ -263,20 +285,19 @@ class SilverToGoldIngestion:
             "ind_acostamento",
         ]
 
+        result = pd.DataFrame(columns=columns)
+
         for parquet_file in parquet_parts:
             df = self._read_parquet_part(parquet_file, columns=columns)
-            frames.append(df)
+            df = df[columns].drop_duplicates()
 
-        dim_condicao_via = (
-            pd.concat(frames, ignore_index=True)
-            .drop_duplicates()
-            .sort_values(columns)
-            .reset_index(drop=True)
-        )
+            result = pd.concat([result, df], ignore_index=True)
+            result = result.drop_duplicates()
 
-        dim_condicao_via["pk_condicao_via"] = dim_condicao_via.index + 1
+        result = result.sort_values(columns).reset_index(drop=True)
+        result["pk_condicao_via"] = result.index + 1
 
-        return dim_condicao_via[
+        return result[
             [
                 "pk_condicao_via",
                 "fase_dia",
@@ -290,8 +311,6 @@ class SilverToGoldIngestion:
 
     def build_dim_vitima(self) -> pd.DataFrame:
         parquet_parts = self._list_domain_parts(self.domain_folder_map["vitimas"])
-        frames: list[pd.DataFrame] = []
-
         columns = [
             "faixa_idade",
             "genero",
@@ -302,20 +321,19 @@ class SilverToGoldIngestion:
             "susp_alcool",
         ]
 
+        result = pd.DataFrame(columns=columns)
+
         for parquet_file in parquet_parts:
             df = self._read_parquet_part(parquet_file, columns=columns)
-            frames.append(df)
+            df = df[columns].drop_duplicates()
 
-        dim_vitima = (
-            pd.concat(frames, ignore_index=True)
-            .drop_duplicates()
-            .sort_values(columns)
-            .reset_index(drop=True)
-        )
+            result = pd.concat([result, df], ignore_index=True)
+            result = result.drop_duplicates()
 
-        dim_vitima["pk_vitima"] = dim_vitima.index + 1
+        result = result.sort_values(columns).reset_index(drop=True)
+        result["pk_vitima"] = result.index + 1
 
-        return dim_vitima[
+        return result[
             [
                 "pk_vitima",
                 "faixa_idade",
@@ -330,34 +348,28 @@ class SilverToGoldIngestion:
 
     def build_dim_tipo_veiculo(self) -> pd.DataFrame:
         parquet_parts = self._list_domain_parts(self.domain_folder_map["tipo_veiculo"])
-        frames: list[pd.DataFrame] = []
+        columns = ["tipo_veiculo", "ind_veic_estrangeiro"]
 
-        columns = [
-            "tipo_veiculo",
-            "ind_veic_estrangeiro",
-        ]
+        result = pd.DataFrame(columns=columns)
 
         for parquet_file in parquet_parts:
             df = self._read_parquet_part(parquet_file, columns=columns)
-            frames.append(df)
+            df = df[columns].drop_duplicates()
 
-        dim_tipo_veiculo = (
-            pd.concat(frames, ignore_index=True)
-            .drop_duplicates()
-            .sort_values(columns)
-            .reset_index(drop=True)
-        )
+            result = pd.concat([result, df], ignore_index=True)
+            result = result.drop_duplicates()
 
-        dim_tipo_veiculo["pk_tipo_veiculo"] = dim_tipo_veiculo.index + 1
+        result = result.sort_values(columns).reset_index(drop=True)
+        result["pk_tipo_veiculo"] = result.index + 1
 
-        return dim_tipo_veiculo[
+        return result[
             [
                 "pk_tipo_veiculo",
                 "tipo_veiculo",
                 "ind_veic_estrangeiro",
             ]
         ]
-
+    
     def build_acidente_lookup(self) -> pd.DataFrame:
         """
         Build a lightweight lookup from acidentes to resolve pk_tempo and pk_localidade
@@ -727,8 +739,30 @@ class SilverToGoldIngestion:
     def run(self, truncate_before_load: bool = True) -> None:
         self.client.test_connection()
 
-        print("Running in FACTS-ONLY mode")
+        if truncate_before_load:
+            self.truncate_gold_tables()
 
+        print("Building DIM tables...")
+        dim_tempo = self.build_dim_tempo()
+        dim_localidade = self.build_dim_localidade()
+        dim_condicao_via = self.build_dim_condicao_via()
+        dim_vitima = self.build_dim_vitima()
+        dim_tipo_veiculo = self.build_dim_tipo_veiculo()
+
+        print("Loading DIM tables...")
+        self.load_dataframe("dim_tempo", dim_tempo)
+        self.load_dataframe("dim_localidade", dim_localidade)
+        self.load_dataframe("dim_condicao_via", dim_condicao_via)
+        self.load_dataframe("dim_vitima", dim_vitima)
+        self.load_dataframe("dim_tipo_veiculo", dim_tipo_veiculo)
+
+        del dim_tempo
+        del dim_localidade
+        del dim_condicao_via
+        del dim_vitima
+        del dim_tipo_veiculo
+
+        print("Reloading DIM tables from PostgreSQL...")
         dim_tempo = pd.read_sql(
             f"SELECT pk_tempo, data FROM {self.client.schema}.dim_tempo",
             self.client.engine,
@@ -773,22 +807,7 @@ class SilverToGoldIngestion:
             errors="coerce",
         )
 
-        if truncate_before_load:
-            print("Truncating FACT tables only...")
-
-            for table_name in [
-                "fato_veiculo_acidente",
-                "fato_vitima",
-                "fato_acidente",
-            ]:
-                sql = (
-                    f"TRUNCATE TABLE {self.client.schema}.{table_name} "
-                    f"RESTART IDENTITY CASCADE;"
-                )
-                self.client.execute_sql(sql)
-
         print("Loading FACT tables...")
-
         self.load_fato_acidente(dim_tempo, dim_localidade, dim_condicao_via)
         self.load_fato_vitima(dim_tempo, dim_localidade, dim_vitima)
         self.load_fato_veiculo_acidente(
@@ -798,37 +817,7 @@ class SilverToGoldIngestion:
             dim_tipo_veiculo,
         )
 
-        print("FACT tables loaded successfully.")
-        
-    # def run(self, truncate_before_load: bool = True) -> None:
-    #     self.client.test_connection()
-
-    #     dim_tempo = self.build_dim_tempo()
-    #     dim_localidade = self.build_dim_localidade()
-    #     dim_condicao_via = self.build_dim_condicao_via()
-    #     dim_vitima = self.build_dim_vitima()
-    #     dim_tipo_veiculo = self.build_dim_tipo_veiculo()
-    #     acidente_lookup = self.build_acidente_lookup()
-
-    #     if truncate_before_load:
-    #         self.truncate_gold_tables()
-
-    #     self.load_dataframe("dim_tempo", dim_tempo)
-    #     self.load_dataframe("dim_localidade", dim_localidade)
-    #     self.load_dataframe("dim_condicao_via", dim_condicao_via)
-    #     self.load_dataframe("dim_vitima", dim_vitima)
-    #     self.load_dataframe("dim_tipo_veiculo", dim_tipo_veiculo)
-
-    #     self.load_fato_acidente(dim_tempo, dim_localidade, dim_condicao_via)
-    #     self.load_fato_vitima(dim_tempo, dim_localidade, dim_vitima)
-    #     self.load_fato_veiculo_acidente(
-    #         acidente_lookup,
-    #         dim_tempo,
-    #         dim_localidade,
-    #         dim_tipo_veiculo,
-    #     )
-
-    #     print("All gold tables were loaded successfully into PostgreSQL.")
+        print("All gold tables were loaded successfully into PostgreSQL.")
 
 if __name__ == "__main__":
     loader = SilverToGoldIngestion(silver_dir="data/silver")

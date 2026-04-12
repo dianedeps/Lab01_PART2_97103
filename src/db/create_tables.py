@@ -1,5 +1,5 @@
-from src.db.ddl_catalog import DDL_CATALOG
-from src.db.postgres_client import PostgresClient
+from db.ddl_catalog import DDL_CATALOG
+from db.postgres_client import PostgresClient
 
 
 class PostgresSchemaCreator:
