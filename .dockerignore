@@ -1,0 +1,15 @@
+.venv
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.git
+.gitignore
+.vscode
+.ipynb_checkpoints
+notebooks
+outputs
+data/raw
+data/silver
+data/metadata
+dist
