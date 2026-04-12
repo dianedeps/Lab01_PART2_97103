@@ -29,5 +29,13 @@ services:
       - ./data:/app/data
       - ./outputs:/app/outputs
 
+  metabase:
+    image: metabase/metabase:latest
+    container_name: metabase-lab
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres
+
 volumes:
   postgres_data:

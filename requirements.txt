@@ -5,3 +5,4 @@ psycopg[binary]
 kagglehub
 python-dotenv
 matplotlib
+great_expectations>=1.16,<2
